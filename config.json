@@ -10,16 +10,16 @@
     {
       "id": "ctu_cict",
       "name": "Đoàn Trường CNTT&TT - ĐHCT (CICT)",
-      "type": "facebook",
-      "url": "https://www.facebook.com/CTU.dtn.cntttt?locale=vi_VN",
-      "enabled": false
+      "type": "rss",
+      "url": "https://rss.app/feeds/MlN8cEdssltu1xWe.xml",
+      "enabled": true
     },
     {
       "id": "ctu_clb_mt",
       "name": "Câu lạc bộ Môi trường - ĐHCT",
-      "type": "facebook",
-      "url": "https://www.facebook.com/CTU.clb.mt?locale=vi_VN",
-      "enabled": false
+      "type": "rss",
+      "url": "https://rss.app/feeds/OfZXPQ0ScV9lN3ui.xml",
+      "enabled": true
     }
   ],
   "filters": {

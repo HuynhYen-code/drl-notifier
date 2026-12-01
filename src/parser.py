@@ -242,6 +242,8 @@ def extract_drl_details(text: str, extra_links: list[str] | None = None) -> dict
         unwrapped = unwrap_facebook_url(raw_url)
         if not unwrapped or not unwrapped.lower().startswith(("http://", "https://")):
             continue
+        if "\u2026" in unwrapped or "..." in unwrapped:
+            continue
         if _is_noisy_facebook_link(unwrapped):
             continue
         if unwrapped not in seen_urls:

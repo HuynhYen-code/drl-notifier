@@ -195,6 +195,18 @@ class TestParserAndExtractor(unittest.TestCase):
         self.assertIn("https://forms.gle/gikXBwaUZ24QD2gV7", flat_urls)
         self.assertIn("https://www.facebook.com/CTU.clb.mt/posts/1", flat_urls)
 
+    def test_ignores_truncated_urls_with_ellipsis(self) -> None:
+        text = (
+            "TUYỂN TNV\n"
+            "Quyền lợi: Được công nhận 04 điểm Mục II.b\n"
+            "Link 1: https://docs.google.com/…/1mU-Nv6A69GfZrkdLlPJw7R7…/viewform\n"
+            "Link 2: https://forms.gle/.../truncated\n"
+            "Link hợp lệ: https://forms.gle/ValidForm123"
+        )
+        details = extract_drl_details(text)
+        self.assertEqual(details["registration_links"], ["https://forms.gle/ValidForm123"])
+        self.assertEqual(details["other_links"], [])
+
 
 class TestTelegramFormatter(unittest.TestCase):
     def test_format_drl_message_escapes_html_and_adds_buttons(self) -> None:
