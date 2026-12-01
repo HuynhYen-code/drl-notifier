@@ -6,6 +6,20 @@
       "type": "facebook",
       "url": "https://www.facebook.com/CTU.Youth?locale=vi_VN",
       "enabled": true
+    },
+    {
+      "id": "ctu_cict",
+      "name": "Đoàn Trường CNTT&TT - ĐHCT (CICT)",
+      "type": "facebook",
+      "url": "https://www.facebook.com/CTU.dtn.cntttt?locale=vi_VN",
+      "enabled": true
+    },
+    {
+      "id": "ctu_clb_mt",
+      "name": "Câu lạc bộ Môi trường - ĐHCT",
+      "type": "facebook",
+      "url": "https://www.facebook.com/CTU.clb.mt?locale=vi_VN",
+      "enabled": true
     }
   ],
   "filters": {
@@ -13,10 +27,15 @@
       "điểm rèn luyện",
       "đrl",
       "drl",
-      "link đăng ký",
       "quyền lợi",
+      "link đăng ký",
       "đăng ký tham gia",
-      "mở đơn đăng ký"
+      "mở đơn đăng ký",
+      "tuyển tình nguyện viên",
+      "cộng điểm",
+      "được cộng",
+      "được công nhận",
+      "nộp minh chứng"
     ],
     "exclude_keywords": [],
     "target_sections": [],

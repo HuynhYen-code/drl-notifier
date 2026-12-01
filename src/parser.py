@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+import unicodedata
 from typing import Any
 from urllib.parse import parse_qsl, unquote, urlencode, urlsplit, urlunsplit
 
@@ -28,12 +29,20 @@ _REGISTRATION_DOMAINS = (
 
 _URL_RE = re.compile(r"https?://[^\s<>\"'\)\]]+", re.IGNORECASE)
 _SECTION_RE = re.compile(r"mục\s+([IVX]+(?:\.[a-z0-9]+)?)", re.IGNORECASE)
-_BENEFIT_RE = re.compile(r"(?:quyền lợi\s*:|cộng\s+\d+.*điểm|điểm rèn luyện)", re.IGNORECASE)
+_BENEFIT_RE = re.compile(
+    r"(?:quyền lợi\s*:|(?:cộng|công nhận)\s+\d+\s*điểm|điểm rèn luyện)",
+    re.IGNORECASE,
+)
 _SLOTS_RE = re.compile(r"số lượng\s*:", re.IGNORECASE)
 _TIME_RE = re.compile(r"thời gian\s*:", re.IGNORECASE)
-_LOCATION_RE = re.compile(r"địa điểm\s*:", re.IGNORECASE)
-_REG_LINE_RE = re.compile(r"(?:đăng ký|form|link)", re.IGNORECASE)
+_LOCATION_RE = re.compile(r"địa điểm(?:\s+tập trung)?\s*:", re.IGNORECASE)
+_REG_LINE_RE = re.compile(r"(?:đăng ký|đăng kí|nộp minh chứng|form|link)", re.IGNORECASE)
 _LOOKUP_LINE_RE = re.compile(r"(?:tra cứu|điểm danh)", re.IGNORECASE)
+
+
+def _normalize_nfkc(text: str) -> str:
+    """Normalize fancy Unicode styled characters (e.g., mathematical bold) to standard text."""
+    return unicodedata.normalize("NFC", unicodedata.normalize("NFKC", text or ""))
 
 
 def _strip_trailing_url_punct(url: str) -> str:
@@ -151,15 +160,28 @@ def _is_registration_domain(url: str) -> bool:
     return any(domain in host_path for domain in _REGISTRATION_DOMAINS)
 
 
-def _find_matching_line(url: str, lines: list[str]) -> str:
+def _find_matching_line_with_prev(url: str, lines: list[str]) -> tuple[str, str]:
     url_lower = url.lower()
     parts = urlsplit(url_lower)
     short_key = f"{parts.netloc}{parts.path}".rstrip("/")
-    for line in lines:
+    for idx, line in enumerate(lines):
         line_lower = line.lower()
         if url_lower in line_lower or (short_key and short_key in line_lower):
-            return line
-    return ""
+            prev_line = lines[idx - 1] if idx > 0 else ""
+            return line, prev_line
+    return "", ""
+
+
+def _extract_link_label(context_line: str) -> str:
+    if not context_line:
+        return ""
+    http_idx = context_line.lower().find("http")
+    prefix = context_line[:http_idx] if http_idx != -1 else context_line
+    cleaned = re.sub(r"^[^\w\[]+", "", prefix).strip()
+    cleaned = cleaned.rstrip(":-–—• ").strip()
+    if len(cleaned) < 2:
+        return ""
+    return cleaned[:40].strip()
 
 
 def _is_noisy_facebook_link(url: str) -> bool:
@@ -174,11 +196,12 @@ def _is_noisy_facebook_link(url: str) -> bool:
 def extract_drl_details(text: str, extra_links: list[str] | None = None) -> dict[str, Any]:
     """Extract structured DRL activity information and registration links from post text."""
     raw_text = text or ""
-    lines = [ln.strip() for ln in raw_text.splitlines() if ln.strip()]
+    normalized_text = _normalize_nfkc(raw_text)
+    lines = [ln.strip() for ln in normalized_text.splitlines() if ln.strip()]
 
     title = ""
     for ln in lines:
-        candidate = re.sub(r"^[^\w]+", "", ln).strip()
+        candidate = re.sub(r"^[^\w\[]+", "", ln).strip()
         if len(candidate) >= 4:
             title = candidate[:160]
             break
@@ -199,10 +222,10 @@ def extract_drl_details(text: str, extra_links: list[str] | None = None) -> dict
         if not time_info and _TIME_RE.search(ln):
             time_info = _clean_line_prefix(ln, r"thời gian\s*:")
         if not location and _LOCATION_RE.search(ln):
-            location = _clean_line_prefix(ln, r"địa điểm\s*:")
+            location = _clean_line_prefix(ln, r"địa điểm(?:\s+tập trung)?\s*:")
 
     drl_sections: list[str] = []
-    for match in _SECTION_RE.finditer(raw_text):
+    for match in _SECTION_RE.finditer(normalized_text):
         sec = match.group(1)
         if "." in sec:
             roman, sub = sec.split(".", 1)
@@ -226,16 +249,27 @@ def extract_drl_details(text: str, extra_links: list[str] | None = None) -> dict
             unique_urls.append(unwrapped)
 
     registration_links: list[str] = []
+    registration_link_items: list[dict[str, str]] = []
     other_links: list[str] = []
 
     for url in unique_urls:
-        context_line = _find_matching_line(url, lines)
+        matched_line, prev_line = _find_matching_line_with_prev(url, lines)
+        text_without_url = _URL_RE.sub("", matched_line).strip(" :-–—•")
+        context_line = matched_line
+        if not text_without_url and prev_line and (
+            prev_line.rstrip().endswith(":") or _REG_LINE_RE.search(prev_line)
+        ):
+            context_line = prev_line
+
         is_lookup = bool(context_line and _LOOKUP_LINE_RE.search(context_line))
         is_reg_line = bool(context_line and _REG_LINE_RE.search(context_line) and not is_lookup)
         is_form_domain = _is_registration_domain(url) and not is_lookup
 
         if is_reg_line or is_form_domain:
             registration_links.append(url)
+            registration_link_items.append(
+                {"label": _extract_link_label(context_line), "url": url}
+            )
         else:
             other_links.append(url)
 
@@ -247,6 +281,7 @@ def extract_drl_details(text: str, extra_links: list[str] | None = None) -> dict
         "time_info": time_info,
         "location": location,
         "registration_links": registration_links,
+        "registration_link_items": registration_link_items,
         "other_links": other_links,
     }
 
@@ -269,7 +304,7 @@ def matches_filter(text: str, details: dict[str, Any], filters: dict[str, Any]) 
     if filters.get("notify_all_posts"):
         return True, "notify_all_posts"
 
-    text_lower = (text or "").lower()
+    text_lower = _normalize_nfkc(text).lower()
 
     for kw in filters.get("exclude_keywords", []):
         if kw and kw.lower() in text_lower:
@@ -283,7 +318,14 @@ def matches_filter(text: str, details: dict[str, Any], filters: dict[str, Any]) 
                 matched_kw = kw
                 break
         if matched_kw is None:
-            return False, "no_include_keyword_match"
+            has_section_with_points = bool(
+                details.get("drl_sections")
+                and re.search(r"(?:cộng|công nhận|điểm)", text_lower)
+            )
+            if has_section_with_points:
+                matched_kw = "drl_section"
+            else:
+                return False, "no_include_keyword_match"
 
     if filters.get("require_registration_link") and not details.get("registration_links"):
         return False, "missing_registration_link"

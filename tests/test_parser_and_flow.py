@@ -33,6 +33,32 @@ SAMPLE_CTU_POST = """🛡️ MỜI SINH VIÊN THAM DỰ HỘI NGHỊ TRUYỀN TH
 📌 Các bạn sinh viên chủ động truy cập https://1.org.vn/sqdkKv để tra cứu danh sách các hoạt động đã được cập nhật điểm danh. Thời gian cập nhật dự kiến từ 01 đến 03 ngày làm việc kể từ ngày tổ chức hoạt động.
 ⚠️ Lưu ý: Link đăng ký sẽ tự động khóa khi đủ số lượng. Các trường hợp đăng ký nhưng không tham gia sẽ có biện pháp xử lý phù hợp."""
 
+SAMPLE_CICT_POST = """[𝐂𝐀̣̂𝐏 𝐍𝐇𝐀̣̂𝐓 𝐒𝐀𝐔 𝟎𝟏 𝐓𝐔𝐀̂̀𝐍] 𝐊𝐇𝐎̂𝐍𝐆 𝐌𝐎̣̂𝐓 𝐌𝐈̀𝐍𝐇 𝟐𝟎𝟐𝟔 – 𝐂𝐔̀𝐍𝐆 𝐍𝐇𝐀𝐔 𝐁𝐔̛́𝐓 𝐏𝐇𝐀́, Đ𝐔̛𝐀 𝐂𝐈𝐂𝐓 𝐕𝐔̛𝐎̛𝐍 𝐓𝐎𝐏!
+LINK LỚP HỌC MỚI NHẤT:
+https://khongmotminh.tphcm.gov.vn/?p=lop-hoc/phong/QUDEAZ
+━━━━━━━━━━━━━━
+NHẮC LẠI QUYỀN LỢI DÀNH CHO SINH VIÊN CICT
+MỨC 1 – TỪ 06 CHỨNG NHẬN HỢP LỆ
+Được cộng 03 điểm rèn luyện tại Mục III.c.
+━━━━━━━━━━━━━━
+HƯỚNG DẪN THAM GIA & NỘP MINH CHỨNG
+1. Truy cập nền tảng chiến dịch:
+https://khongmotminh.tphcm.gov.vn/
+3. Nộp minh chứng:
+FORM NỘP MINH CHỨNG:
+https://forms.gle/ZmCb92QLGPiULeYX8
+Hạn cuối: 23h59 ngày 06/12/2026."""
+
+SAMPLE_CLB_MT_POST = """🌿☀️ TUYỂN TÌNH NGUYỆN VIÊN LAO ĐỘNG TÌNH NGUYỆN NGÀY 2/12/2026
+⏰ Thời gian: Tập trung lúc 15g40
+📍 Địa điểm tập trung: Bên trái sân khấu Văn phòng Đoàn Thanh Niên – Hội Sinh Viên
+👥 Số lượng: 75 tình nguyện viên (60 nam + 15 nữ )
+🎉 QUYỀN LỢI THAM GIA
+✅ Được công nhận 04 điểm Mục II.b – Giữ gìn an ninh, trật tự nơi công cộng; vệ sinh, bảo vệ cảnh quan môi trường; xây dựng nếp sống văn minh (có xác nhận của Đoàn Trường,...).
+📝 ĐĂNG KÝ THAM GIA NGÀY 2/12
+📌 Link đăng ký nam:https://forms.gle/zbJs8picF9BD2GcWA
+📌 Link đăng ký nữ:https://forms.gle/gikXBwaUZ24QD2gV7"""
+
 
 class TestParserAndExtractor(unittest.TestCase):
     def test_extract_ctu_youth_sample_post(self) -> None:
@@ -110,6 +136,64 @@ class TestParserAndExtractor(unittest.TestCase):
         non_drl_details = extract_drl_details(non_drl_text)
         matched_non_drl, _ = matches_filter(non_drl_text, non_drl_details, base_filters)
         self.assertFalse(matched_non_drl)
+
+    def test_extract_cict_fancy_unicode_and_multiline_form_link(self) -> None:
+        details = extract_drl_details(SAMPLE_CICT_POST)
+
+        self.assertTrue(details["title"].startswith("[CẬP NHẬT SAU 01 TUẦN] KHÔNG MỘT MÌNH 2026"))
+        self.assertEqual(details["drl_sections"], ["III.c"])
+        self.assertIn("Được cộng 03 điểm rèn luyện tại Mục III.c", details["drl_benefit"])
+        self.assertIn("https://forms.gle/ZmCb92QLGPiULeYX8", details["registration_links"])
+
+        matched, _ = matches_filter(
+            SAMPLE_CICT_POST,
+            details,
+            {"include_keywords": ["điểm rèn luyện", "quyền lợi", "được cộng", "nộp minh chứng"]},
+        )
+        self.assertTrue(matched)
+
+    def test_extract_clb_mt_dual_links_and_buttons(self) -> None:
+        details = extract_drl_details(SAMPLE_CLB_MT_POST)
+
+        self.assertEqual(details["drl_sections"], ["II.b"])
+        self.assertIn("Được công nhận 04 điểm Mục II.b", details["drl_benefit"])
+        self.assertIn("Bên trái sân khấu", details["location"])
+        self.assertEqual(
+            details["registration_links"],
+            [
+                "https://forms.gle/zbJs8picF9BD2GcWA",
+                "https://forms.gle/gikXBwaUZ24QD2gV7",
+            ],
+        )
+        self.assertEqual(
+            [item["label"] for item in details["registration_link_items"]],
+            ["Link đăng ký nam", "Link đăng ký nữ"],
+        )
+
+        # Matches via DRL section + points fallback even when exact phrase 'điểm rèn luyện' is absent
+        matched, reason = matches_filter(
+            SAMPLE_CLB_MT_POST,
+            details,
+            {"include_keywords": ["đrl"]},
+        )
+        self.assertTrue(matched)
+        self.assertEqual(reason, "matched:drl_section")
+
+        post = {
+            "id": "ctu_clb_mt:1",
+            "page_id": "ctu_clb_mt",
+            "page_name": "Câu lạc bộ Môi trường - ĐHCT",
+            "text": SAMPLE_CLB_MT_POST,
+            "permalink": "https://www.facebook.com/CTU.clb.mt/posts/1",
+        }
+        msg, reply_markup = format_drl_message(post, details)
+        self.assertIn("Link đăng ký nam", msg)
+        self.assertIn("Link đăng ký nữ", msg)
+        self.assertIsNotNone(reply_markup)
+        flat_urls = [btn["url"] for row in reply_markup["inline_keyboard"] for btn in row]
+        self.assertIn("https://forms.gle/zbJs8picF9BD2GcWA", flat_urls)
+        self.assertIn("https://forms.gle/gikXBwaUZ24QD2gV7", flat_urls)
+        self.assertIn("https://www.facebook.com/CTU.clb.mt/posts/1", flat_urls)
 
 
 class TestTelegramFormatter(unittest.TestCase):

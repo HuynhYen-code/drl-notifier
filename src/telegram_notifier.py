@@ -27,6 +27,9 @@ def format_drl_message(post: dict[str, Any], details: dict[str, Any]) -> tuple[s
     title = _esc(details.get("title") or "Hoạt động ĐRL mới")
     sections = details.get("drl_sections") or []
     reg_links = details.get("registration_links") or []
+    reg_items = details.get("registration_link_items") or [
+        {"label": "", "url": url} for url in reg_links
+    ]
     permalink = (post.get("permalink") or "").strip()
 
     lines: list[str] = [
@@ -47,11 +50,16 @@ def format_drl_message(post: dict[str, Any], details: dict[str, Any]) -> tuple[s
     if details.get("location"):
         lines.append(f"📍 <b>Địa điểm:</b> {_esc(details['location'])}")
 
-    if reg_links:
+    if reg_items:
         lines.append("")
         lines.append("🔗 <b>Link đăng ký:</b>")
-        for url in reg_links[:3]:
-            lines.append(f"• {html.escape(url, quote=True)}")
+        for item in reg_items[:4]:
+            safe_url = html.escape(item["url"], quote=True)
+            label = (item.get("label") or "").strip()
+            if label:
+                lines.append(f"• <b>{_esc(label)}:</b> {safe_url}")
+            else:
+                lines.append(f"• {safe_url}")
 
     snippet = _trim_text(post.get("text") or "", 450)
     if snippet:
@@ -61,13 +69,26 @@ def format_drl_message(post: dict[str, Any], details: dict[str, Any]) -> tuple[s
     if len(message) > _MAX_MESSAGE_LEN:
         message = message[: _MAX_MESSAGE_LEN - 3].rstrip() + "..."
 
-    buttons: list[dict[str, str]] = []
-    if reg_links:
-        buttons.append({"text": "🚀 Mở link đăng ký", "url": reg_links[0]})
-    if permalink:
-        buttons.append({"text": "📄 Xem bài Facebook", "url": permalink})
+    reg_buttons: list[dict[str, str]] = []
+    for item in reg_items[:3]:
+        label = (item.get("label") or "").strip()
+        btn_text = f"🚀 {label}" if label else "🚀 Mở link đăng ký"
+        reg_buttons.append({"text": btn_text, "url": item["url"]})
 
-    reply_markup = {"inline_keyboard": [buttons]} if buttons else None
+    keyboard_rows: list[list[dict[str, str]]] = []
+    if len(reg_buttons) > 1:
+        for btn in reg_buttons:
+            keyboard_rows.append([btn])
+        if permalink:
+            keyboard_rows.append([{"text": "📄 Xem bài Facebook", "url": permalink}])
+    else:
+        single_row = list(reg_buttons)
+        if permalink:
+            single_row.append({"text": "📄 Xem bài Facebook", "url": permalink})
+        if single_row:
+            keyboard_rows.append(single_row)
+
+    reply_markup = {"inline_keyboard": keyboard_rows} if keyboard_rows else None
     return message, reply_markup
 
 
