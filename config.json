@@ -1,0 +1,36 @@
+{
+  "pages": [
+    {
+      "id": "ctu_youth",
+      "name": "Đoàn TN - Hội SV Đại học Cần Thơ",
+      "type": "facebook",
+      "url": "https://www.facebook.com/CTU.Youth?locale=vi_VN",
+      "enabled": true
+    }
+  ],
+  "filters": {
+    "include_keywords": [
+      "điểm rèn luyện",
+      "đrl",
+      "drl",
+      "link đăng ký",
+      "quyền lợi",
+      "đăng ký tham gia",
+      "mở đơn đăng ký"
+    ],
+    "exclude_keywords": [],
+    "target_sections": [],
+    "require_registration_link": false,
+    "notify_all_posts": false
+  },
+  "scraper": {
+    "max_posts_per_page": 8,
+    "scroll_steps": 3,
+    "timeout_ms": 45000
+  },
+  "notifications": {
+    "notify_on_bootstrap": true,
+    "notify_on_scrape_error": true,
+    "error_alert_cooldown_hours": 12
+  }
+}
