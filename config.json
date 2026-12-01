@@ -3,8 +3,8 @@
     {
       "id": "ctu_youth",
       "name": "Đoàn TN - Hội SV Đại học Cần Thơ",
-      "type": "facebook",
-      "url": "https://www.facebook.com/CTU.Youth?locale=vi_VN",
+      "type": "rss",
+      "url": "https://rss.app/feeds/n12aHVHROaNmUWDS.xml",
       "enabled": true
     },
     {
@@ -12,14 +12,14 @@
       "name": "Đoàn Trường CNTT&TT - ĐHCT (CICT)",
       "type": "facebook",
       "url": "https://www.facebook.com/CTU.dtn.cntttt?locale=vi_VN",
-      "enabled": true
+      "enabled": false
     },
     {
       "id": "ctu_clb_mt",
       "name": "Câu lạc bộ Môi trường - ĐHCT",
       "type": "facebook",
       "url": "https://www.facebook.com/CTU.clb.mt?locale=vi_VN",
-      "enabled": true
+      "enabled": false
     }
   ],
   "filters": {

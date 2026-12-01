@@ -32,25 +32,31 @@ jobs:
       - name: Install Python dependencies
         run: pip install -r requirements.txt
 
+      - name: Check if Playwright is needed
+        id: check-playwright
+        run: |
+          python -c "import json, os; cfg = json.load(open('config.json', encoding='utf-8')); needed = any(p.get('enabled', True) and p.get('type', '').lower() == 'facebook' for p in cfg.get('pages', [])); open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8').write(f'needed={str(needed).lower()}\n')"
+
       - name: Cache Playwright browsers
         id: playwright-cache
+        if: steps.check-playwright.outputs.needed == 'true'
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-playwright-${{ hashFiles('requirements.txt') }}
 
       - name: Install Chromium browser
-        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        if: steps.check-playwright.outputs.needed == 'true' && steps.playwright-cache.outputs.cache-hit != 'true'
         run: playwright install chromium
 
       - name: Install Playwright OS dependencies
+        if: steps.check-playwright.outputs.needed == 'true'
         run: playwright install-deps chromium
 
       - name: Run DRL monitor
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          FB_COOKIES_JSON: ${{ secrets.FB_COOKIES_JSON }}
         run: python -m src.main
 
       - name: Commit and push updated state
