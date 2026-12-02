@@ -2,8 +2,8 @@ name: DRL Facebook Monitor
 
 on:
   schedule:
-    # Run every 5 minutes during 06:00-23:55 Vietnam time (UTC+7 -> 23:00-16:55 UTC)
-    - cron: "*/5 0-16,23 * * *"
+    # Run every 5 minutes
+    - cron: "*/5 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -68,5 +68,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/state.json
-          git commit -m "chore: update monitor state [skip ci]"
+          git commit -m "chore: update monitor state"
           git push
