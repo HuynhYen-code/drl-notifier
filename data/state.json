@@ -49,5 +49,8 @@
       "ctu_clb_mt:pfbid02rq7131T6QB52jwt2nMSzUuqRZncLJ21Le2PCdoBS6Q3whdCLdkd8oZtFRTjUsNiWl"
     ]
   },
-  "last_error_alert": {}
+  "last_error_alert": {
+    "ctu_youth": "2026-12-08T17:31:13.482529+00:00",
+    "ctu_cict": "2026-12-08T17:31:13.482529+00:00"
+  }
 }
